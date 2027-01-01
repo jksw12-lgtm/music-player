@@ -5,6 +5,9 @@ body{--red:#ff4560;--faded:#a2a2aa;--rule:#ffffff19;background:#edeef1}
 .ic{display:block;flex-shrink:0}
 em{flex:1}
 .brand{border-radius:23%;flex-shrink:0;display:block}
+@media (prefers-color-scheme:dark){
+  img.brand{filter:invert(1);outline:1px solid #ffffff30;outline-offset:-1px}
+}
 .top,.heading,.mini,.tabs,.buttons,.songactions,.edge,.tracks>div,.songs>div,.line,.playerhead,.meta,.times,.transport,.volume{display:flex;align-items:center}
 .top{height:47px;padding:2px 20px 0;gap:9px}
 .top strong{font-size:20px;letter-spacing:-.045em;font-weight:685}

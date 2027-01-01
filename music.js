@@ -21,7 +21,7 @@ defs.loud=defs.speak+defs.loud;
 defs.playlists='<path d="M3 5h17M3 11h9M3 17h7"/><path d="M15 11.7v8.2l6.6-4.1z" stroke-linejoin="round"/>';
 defs.check='<path d="m5 12 4.5 4.5L20 6"/>';
 defs.forward='<path d="m9 5 7 7-7 7"/>';
-defs.folder='<path d="M2 7V5a1 1 0 0 1 1-1h6l2 2h10a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7ZM2 10h20"/>';
+defs.folder='<path d="M2 7V5a1 1 0 0 1 1-1h6l2 2h10a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7ZM2 10h20"/>';
 function ic(n,s=22,c=''){return '<svg class="ic '+c+'" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+defs[n]+'</svg>'}
 
 const $=id=>document.getElementById(id), audio=$('audio');
@@ -83,7 +83,7 @@ else motionPref.addListener?.(syncMotion);
 function accessHint(){
  if(!webPlayer||transfer)return '';
  const text=needsLaptop?'이 QR 주소는 다시 열 때 노트북이 필요합니다.':offlineReady?'오프라인 실행 준비 완료':offlineFailed?'인터넷에 연결한 뒤 다시 열어 주세요.':window.isSecureContext?'오프라인 실행 준비 중':'';
- return text?'<p class="accessHint" role="status">'+text+' · v11</p>':'';
+ return text?'<p class="accessHint" role="status">'+text+' · v12</p>':'';
 }
 function folderAction(){
  return action('listenFolder','VLC 음악 불러오기','primary')+
@@ -156,7 +156,7 @@ function sorted(arr){
 }
 const sortNames=['최근 추가순','제목순','아티스트순'];
 function header(title,organizing=false){
- return '<div class="top"><img class="brand" src="icon.png" alt="" width="29" height="29"><strong>Music Player</strong><span class="appVersion">v11</span><em></em>'+
+ return '<div class="top"><img class="brand" src="icon.png?v=12" alt="" width="29" height="29"><strong>Music Player</strong><span class="appVersion">v12</span><em></em>'+
  (organizing?'':icon('search','검색','search',23))+icon('add','음악 추가','plus',26)+'</div><div class="heading"><h1>'+title+'</h1><em></em>'+
  (organizing?btn('newList','새 폴더',ic('plus',18)+'새 폴더')+'</div>':
  btn('sort','정렬 및 필터',esc(filtered?'좋아요':sortNames[order])+ic('sort',17))+'</div><div id="tools"'+(searching?'':' hidden')+'><input type="search" id="find" placeholder="앨범, 노래, 아티스트 검색" aria-label="검색" value="'+esc(search)+'"></div>');
@@ -370,7 +370,7 @@ function render(keep=false){
     install?'Safari의 공유 버튼에서 <b>홈 화면에 추가</b>를<br>누르면 이 아이콘으로 열 수 있어요.':
     native?deviceName+' 파일 앱에서 곡을 고르거나<br>노트북의 Melo QR 코드를 스캔하세요.':
     homeApp?'파일 앱에서 음악을 골라 보세요.<br>VLC 폴더에 있는 곡도 선택할 수 있어요.':'기기에 있는 음악 파일을 선택해 보세요.';
-   out+='<div class="empty"><img class="brand" src="icon.png" alt=""><h2>'+(names.length?'일치하는 곡이 없습니다':folder?deviceName+'에 있는 내 음악':install?'홈 화면에서 바로 듣기':'내 음악을 추가하세요')+'</h2><p>'+(names.length?'검색어나 필터를 바꿔 보세요.':tip)+'</p>'+
+   out+='<div class="empty"><img class="brand" src="icon.png?v=12" alt=""><h2>'+(names.length?'일치하는 곡이 없습니다':folder?deviceName+'에 있는 내 음악':install?'홈 화면에서 바로 듣기':'내 음악을 추가하세요')+'</h2><p>'+(names.length?'검색어나 필터를 바꿔 보세요.':tip)+'</p>'+
     (folder?action('listenFolder',again?'VLC 다시 열기':'VLC 음악 불러오기')+action('listen','파일로 선택하기','subtle')+(install?action('installHelp','홈 화면에 추가하는 방법','subtle'):''):
      install?action('installHelp','홈 화면에 추가하는 방법')+action('add','여기서 바로 듣기','subtle'):
       action(names.length?'clear':'add',names.length?'모든 곡 보기':'음악 추가'))+(!names.length?accessHint():'')+'</div>';
@@ -565,7 +565,7 @@ function metadata(t){
  const publish=art=>{
   if(revision!==metadataVersion||!loaded||current?.key!==t.key)return;
   try{
-   navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:art?[art]:[]});
+   navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:[art||{src:new URL('icon.png?v=12',document.baseURI).href,sizes:'180x180',type:'image/png'}]});
   }catch{}
  };
  if(t.image)return publish({src:t.image});
@@ -685,7 +685,7 @@ function like(t){
 }
 function installHelp(){
  modal('홈 화면에 추가하기',
-  '<div class="installSteps"><img class="brand" src="icon.png" width="54" height="54" alt=""><strong>Music Player</strong></div>'+
+  '<div class="installSteps"><img class="brand" src="icon.png?v=12" width="54" height="54" alt=""><strong>Music Player</strong></div>'+
   '<ol class="steps"><li>Safari에서 <b>공유</b>를 누르세요.</li><li><b>홈 화면에 추가</b>를 선택하세요. 보이지 않으면 <b>더 보기</b>를 누르세요.</li><li><b>웹 앱으로 열기</b>를 켜고 <b>추가</b>를 누르세요.</li></ol>'+
   '<p>홈 화면의 Music Player를 한 번 열어 두세요. '+(canPickFolder?'‘VLC 음악 불러오기’로 원본을 그대로 들을 수 있습니다.':'‘기존 파일 바로 듣기’에서 음악을 선택하세요.')+'</p>'+
   (needsLaptop?'<p>다시 열 때는 노트북에서 Melo의 QR 화면을 켜 두고 같은 Wi-Fi에 연결하세요.</p>':'<p>홈 화면에서 ‘오프라인 실행 준비 완료’를 확인하세요. 웹사이트 데이터를 지우면 다시 인터넷에 연결해야 합니다.</p>')+action('close','확인','primary'));
@@ -1064,8 +1064,8 @@ async function prepareOffline(){
  try{
   const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   await navigator.serviceWorker.ready;
-  const shell=['index.html?v=11','music.css?v=11','music.js?v=11','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
-  const cacheName='music-player:'+reg.scope+':11';
+  const shell=['index.html?v=12','music.css?v=12','music.js?v=12','covers.png','icon.png?v=12','icon-192.png?v=12','icon-512.png?v=12','manifest.webmanifest?v=12'];
+  const cacheName='music-player:'+reg.scope+':12';
   // The previous worker can be ready before the browser begins checking for the new one.
   if(!reg.installing&&!reg.waiting&&!await caches.has(cacheName))await reg.update();
   // During an upgrade ready can still point at the previous active worker.
@@ -1085,10 +1085,10 @@ async function prepareOffline(){
   }
   if(!offlineReady)throw Error();
   if(homeApp)watchPlayerUpdates(reg,cacheName);
-  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='오프라인 실행 준비 완료 · v11';
+  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='오프라인 실행 준비 완료 · v12';
  }catch{
   offlineFailed=true;
-  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='인터넷에 연결한 뒤 다시 열어 주세요. · v11';
+  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='인터넷에 연결한 뒤 다시 열어 주세요. · v12';
   notify('오프라인 실행을 준비하지 못했습니다. 연결을 확인하세요.');
  }
 }
