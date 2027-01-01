@@ -240,6 +240,21 @@ footer{background:linear-gradient(transparent,#141517ec 45%,#141517 77%)}
 .list-index{margin:0 20px;display:grid;column-gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
 .list-entry,.pick-song,.destination{width:100%;gap:14px;padding:12px 0;border-bottom:1px solid var(--rule);min-width:0}
 .list-entry>.ic{color:#8a8a93}
+.folder-row{display:flex;align-items:center;min-width:0;gap:10px;border-bottom:1px solid var(--rule)}
+.folder-row .list-entry{border:0;flex:1;gap:10px}
+.folder-row .list-art{width:54px}
+.rename-button{flex:none;min-height:44px;padding:0 12px;gap:5px;background:#39252d;color:#ff93a2;font-size:14px;font-weight:600;border-radius:14px;white-space:nowrap}
+.list-title>div{min-width:0}
+.list-title .rename-button{margin-top:7px}
+.rename-actions{display:flex;gap:10px}
+.rename-actions button{flex:1}
+.rename-actions .primary{flex:2}
+#renameError{color:#ff97a6;font-size:14px}
+#renameName{font-size:18px;border:1px solid #ef7f90}
+#shade:has(#renameName){align-items:flex-start;padding:calc(var(--safe) + 5vh) 12px 0}
+.sheet:has(#renameName){border-radius:22px;padding:20px}
+@media(max-width:365px){.folder-row .list-art{width:42px}.folder-row .list-entry>.ic{display:none}.rename-button{padding:0 9px}}
+@media(min-width:565px){#shade:has(#renameName){align-items:center;padding:12px}}
 .list-art{display:flex;width:63px;aspect-ratio:1;background:#2a2b30;border-radius:12px;color:var(--red);flex:none;align-items:center;justify-content:center;overflow:hidden}
 .list-art.liked{color:white;background:linear-gradient(145deg,#f36879,#b52c50)}
 .list-art.folder-art{color:var(--folder);background:color-mix(in srgb,var(--folder) 14%,#191a1e)}

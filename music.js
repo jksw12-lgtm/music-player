@@ -21,6 +21,7 @@ const defs={
 defs.loud=defs.speak+defs.loud;
 defs.playlists='<path d="M3 5h17M3 11h9M3 17h7"/><path d="M15 11.7v8.2l6.6-4.1z" stroke-linejoin="round"/>';
 defs.check='<path d="m5 12 4.5 4.5L20 6"/>';
+defs.pencil='<path d="M15 5l4 4M4 16 17 3a2.8 2.8 0 0 1 4 4L8 20l-5 1z"/>';
 defs.forward='<path d="m9 5 7 7-7 7"/>';
 defs.folder='<path d="M2 7V5a1 1 0 0 1 1-1h6l2 2h10a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7ZM2 10h20"/>';
 function ic(n,s=22,c=''){return '<svg class="ic '+c+'" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+defs[n]+'</svg>'}
@@ -140,6 +141,9 @@ function row(t,i,detail){
 }
 // Playlists reference the existing library. A temporarily missing source must not erase membership.
 let playlists=read('playlists',[]),listMode=0,activeList='',visibleLists=[],draft=null;
+const defaultLiked='좋아요한 노래';
+let likedName=read('likedName',defaultLiked)||defaultLiked;
+const shortLiked=()=>likedName===defaultLiked?'좋아요':likedName;
 function saveLists(next){
  if(!write('playlists',next))return false;
  playlists=next;return true;
@@ -147,14 +151,15 @@ function saveLists(next){
 function collectionData(){
  if(!listMode){
   const files=new Map(names.map(t=>[t.key,t]));
-  return [{id:'liked',name:'좋아요한 노래',keys:[...favorites].reverse()},...playlists]
+  return [{id:'liked',name:likedName,keys:[...favorites].reverse()},...playlists]
    .map(x=>({...x,tracks:x.keys.map(k=>files.get(k)).filter(Boolean)}));
  }
  const by=new Map();
  for(const t of sorted(names)){
   const label=listMode===1?t.artist:(t.file?.webkitRelativePath?.split('/').slice(0,-1).join(' / ')||
    ({local:'저장한 곡',pc:'PC 보관함',session:'선택한 파일',native:'보관함'}[t.source]||'기타'));
-  if(!by.has(label))by.set(label,{name:label,id:'auto:'+label,tracks:[]});
+  const name=listMode===2?label.split(' / ').map(part=>part==='Documents'?'문서 (Documents)':part).join(' / '):label;
+  if(!by.has(label))by.set(label,{name,id:'auto:'+label,tracks:[]});
   by.get(label).tracks.push(t);
  }
  return [...by.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}));
@@ -170,13 +175,17 @@ function listArt(item){
   tracks.length>=4?tracks.slice(0,4).map(cover).join(''):cover(tracks[0]);
  return '<i class="list-art'+(item.id==='liked'?' liked':'')+'">'+art+'</i>';
 }
+function renameButton(x,i){
+ return btn('renameList','이름 변경 · '+x.name,ic('pencil',15)+'이름 변경','rename-button',i);
+}
 function listEntry(x,i,op){
  const count=x.keys?.length??x.tracks.length;
- return btn(op,x.name,listArt(x)+copy(x.name,count+'곡')+ic('forward',17),'list-entry',i);
+ const open=btn(op,x.name,listArt(x)+copy(x.name,count+'곡')+ic('forward',17),'list-entry',i);
+ return listMode?open:'<div class="folder-row">'+open+renameButton(x,i)+'</div>';
 }
 function folderShelf(){
  return '<section class="folder-shelf" aria-label="내 폴더 바로가기">'+
-  btn('openLiked','좋아요한 노래',ic('heart',16)+'좋아요 <b>'+favorites.size+'</b>','quick-loved')+
+  btn('openLiked',likedName,ic('heart',16)+'<span>'+esc(shortLiked())+'</span><b>'+favorites.size+'</b>','quick-loved')+
   btn('newList','새 폴더',ic('plus',16)+'새 폴더','quick-new')+
   playlists.map((x,i)=>btn('quickFolder',x.name,ic('folder',17)+'<span>'+esc(x.name)+'</span><b>'+x.keys.length+'</b>','',i)).join('')+
   '</section>';
@@ -188,6 +197,7 @@ function collectionPage(){
   activeList='';shown=[];
   const modes=['내 폴더','아티스트','파일 위치'];
   return header('폴더',true)+'<div class="list-modes">'+modes.map((label,i)=>btn('listMode',label,label,listMode===i?'chosen':'',i)).join('')+'</div>'+
+   (listMode===2?'<p class="list-info">음악 파일이 저장된 위치예요. 원하는 위치를 열면 그 곡들로 내 폴더를 만들 수 있어요.</p>':'')+
    '<section class="list-index">'+visibleLists.map((x,i)=>listEntry(x,i,'openList')).join('')+'</section>'+
    (!listMode&&!playlists.length?'<div class="list-guide"><h2>자주 듣는 곡을 모아 보세요</h2><p>찬양, 가요, 운전할 때처럼 이름을 짓고<br>한 곡을 여러 폴더에 담을 수 있어요.</p>'+action('newList','첫 폴더 만들기','primary')+'</div>':'')+
    (!names.length?'<div class="list-guide">'+action(canPickFolder?'listenFolder':'add',canPickFolder?'VLC 음악 불러오기':'음악 추가')+'</div>':'');
@@ -197,7 +207,9 @@ function collectionPage(){
  const subtitle=shown.length+'곡'+(shown.length&&shown.every(t=>t.duration)?' · '+fmt(Math.round(shown.reduce((s,t)=>s+t.duration,0))):'');
  return '<div class="list-head">'+btn('allLists','폴더로',ic('back',19)+'폴더')+'<em></em>'+
   (editable?btn('editList','곡 추가 및 편집','곡 추가·편집')+icon('listMenu','폴더 옵션','dots',21):'')+'</div>'+
-  '<div class="list-title">'+listArt(item)+'<div><h1>'+esc(item.name)+'</h1><p>'+subtitle+'</p></div></div>'+
+  '<div class="list-title">'+listArt(item)+'<div><h1>'+esc(item.name)+'</h1><p>'+subtitle+'</p>'+
+  (!listMode?renameButton(item,visibleLists.indexOf(item)):'')+'</div></div>'+
+  (listMode===2?'<div class="list-info">'+btn('groupLocation','이 곡들로 새 폴더 만들기',ic('plus',18)+'이 곡들로 새 폴더 만들기')+'</div>':'')+
   (missing>0?'<aside class="list-info">'+missing+'곡을 아직 열지 못했습니다. '+btn(canPickFolder?'listenFolder':'add','음악 다시 열기',canPickFolder?'VLC 다시 열기':'음악 다시 열기')+'</aside>':'')+
   (shown.length?actions(false)+sequenceButton()+'<section class="songs">'+shown.map((t,i)=>row(t,i,false)).join('')+'</section>':
    !missing?'<div class="list-guide"><p>'+(editable?'아직 담은 곡이 없습니다.':'노래 옆의 … 메뉴에서 좋아요를 눌러 보세요.')+'</p>'+
@@ -244,10 +256,38 @@ function refreshPicks(){
  all.textContent=draft.all&&selected?'선택 해제':'전체 선택';
  all.setAttribute('aria-label',all.textContent);
 }
+function folderNameError(name,id){
+ if(!name)return '폴더 이름을 입력하세요.';
+ const same=s=>s.normalize().toLocaleLowerCase()===name.toLocaleLowerCase();
+ if(playlists.some(x=>x.id!==id&&same(x.name))||
+    (id!=='liked'&&[defaultLiked,'좋아요',likedName].some(same)))return '이미 쓰는 이름이에요. 다른 이름을 입력하세요.';
+ return '';
+}
+function renameList(item){
+ if(!item||listMode)return;
+ draft={renameId:item.id};
+ modal('폴더 이름 변경','<label>새 이름<input id="renameName" maxlength="48" autocomplete="off" enterkeyhint="done" value="'+esc(item.name)+'"></label>'+
+  '<div id="renameError" role="alert"></div>'+
+  (item.id==='liked'?'<p>이름을 바꿔도 하트를 누른 곡은 여기에 모여요.</p>':'')+
+  '<div class="rename-actions">'+action('close','취소')+action('saveName','저장','primary')+'</div>');
+ const field=$('renameName');
+ field.focus();field.setSelectionRange(0,field.value.length);
+}
+function saveName(){
+ if(!draft?.renameId)return;
+ const id=draft.renameId,name=$('renameName').value.trim().normalize();
+ const problem=folderNameError(name,id);
+ if(problem){$('renameError').textContent=problem;$('renameName').focus();return}
+ if(id==='liked'){
+  if(!write('likedName',name))return;
+  likedName=name;
+ }else if(!saveLists(playlists.map(x=>x.id===id?{...x,name}:x)))return;
+ closeModal();render(true);notify('폴더 이름을 저장했습니다.');
+}
 function commitList(){
  const name=$('listName').value.trim().normalize();
- if(!name)return notify('폴더 이름을 입력하세요.');
- if(playlists.some(x=>x.id!==draft.id&&x.name.toLocaleLowerCase()===name.toLocaleLowerCase())||name==='좋아요한 노래'||name==='좋아요')return notify('같은 이름의 폴더가 있습니다.');
+ const problem=folderNameError(name,draft.id);
+ if(problem)return notify(problem);
  const item={id:draft.id||'list:'+Date.now(),name,keys:[...draft.keys]};
  if(!saveLists(draft.id?playlists.map(x=>x.id===draft.id?item:x):[item,...playlists]))return;
  closeModal();draft=null;
@@ -537,7 +577,7 @@ function like(t){
  if(liked)favorites.delete(t.key);else favorites.add(t.key);
  const saved=write('favorites',[...favorites]);
  closeModal();render(true);
- if(saved)notify(liked?'좋아요 폴더에서 뺐습니다.':'♥ 좋아요 폴더에 담았습니다.');
+ if(saved)notify('♥ ‘'+shortLiked()+(liked?'’에서 뺐습니다.':'’에 담았습니다.'));
 }
 function installHelp(){
  modal('홈 화면에 추가하기',
@@ -602,6 +642,9 @@ document.addEventListener('click',e=>{
   screen='playlists';activeList='';searching=false;search='';render();break;
  case 'listMode':listMode=i;activeList='';render();break;
  case 'openList':activeList=visibleLists[i].id;render();break;
+ case 'renameList':renameList(visibleLists[i]);break;
+ case 'saveName':saveName();break;
+ case 'groupLocation':editList(null,shown.map(t=>t.key));break;
  case 'newList':editList();break;
  case 'editList':if(selectedList)editList(selectedList);break;
  case 'pickSong':{
@@ -669,6 +712,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
  const s=e.target;
  if(s.id==='listSearch'){renderPicker();return}
+ if(s.id==='renameName'){$('renameError').textContent='';return}
  if(s.id==='find'){search=s.value;filterView();return}
  if(s.id==='volume'){vol=s.value/100;audio.volume=vol;send('volume',{volume:vol});write('volume',vol);s.style.setProperty('--pct',s.value+'%')}
  if(s.id==='seek'){scrubbing=true;s.style.setProperty('--pct',s.value/10+'%');$('elapsed').textContent=fmt(length*s.value/1000)}
@@ -681,6 +725,7 @@ document.addEventListener('compositionend',e=>{composing=false;if(e.target.id===
 document.addEventListener('change',e=>{if(e.target.id==='seek'){scrubbing=false;seek(length*e.target.value/1000)}});
 document.addEventListener('pointercancel',()=>{scrubbing=false});
 document.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.id==='renameName'&&!e.isComposing&&!composing&&e.keyCode!==229){e.preventDefault();saveName();return}
  if(e.key==='Escape'){if(!$('shade').hidden)closeModal();else if(!$('full').hidden)$('full').hidden=true;else if(screen==='album')$('inner').querySelector('[data-op=back]')?.click();else if(searching)$('inner').querySelector('[data-op=search]')?.click()}
  if(e.code==='Space'&&e.target===document.body&&current&&$('shade').hidden){e.preventDefault();playing?pause():resume()}
 });
@@ -881,7 +926,7 @@ async function prepareOffline(){
   const reg=await navigator.serviceWorker.register('./sw.js');
   await navigator.serviceWorker.ready;
   const shell=['index.html','music.css','music.js','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
-  const cacheName='music-player:'+reg.scope+':4';
+  const cacheName='music-player:'+reg.scope+':5';
   if(await caches.has(cacheName)){
    const cache=await caches.open(cacheName);
    const urls=new Set((await cache.keys()).map(req=>req.url));
