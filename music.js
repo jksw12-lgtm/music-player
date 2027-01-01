@@ -127,7 +127,7 @@ const sortNames=['최근 추가순','제목순','아티스트순'];
 function header(title,organizing=false){
  return '<div class="top"><img class="brand" src="icon.png" alt="" width="29" height="29"><strong>Music Player</strong><em></em>'+
  (organizing?'':icon('search','검색','search',23))+icon('add','음악 추가','plus',26)+'</div><div class="heading"><h1>'+title+'</h1><em></em>'+
- (organizing?btn('newList','새 재생목록',ic('plus',18)+'새 목록')+'</div>':
+ (organizing?btn('newList','새 폴더',ic('plus',18)+'새 폴더')+'</div>':
  btn('sort','정렬 및 필터',esc(filtered?'좋아요':sortNames[order])+ic('sort',17))+'</div><div id="tools"'+(searching?'':' hidden')+'><input type="search" id="find" placeholder="앨범, 노래, 아티스트 검색" aria-label="검색" value="'+esc(search)+'"></div>');
 }
 function actions(album){return '<div class="'+(album?'buttons':'songactions')+'">'+btn('playAll','전체 재생',ic('play',16)+(album?'재생':'전체 재생'))+btn('shuffleAll','임의 재생',ic('shuffle',17)+'임의 재생')+'</div>'}
@@ -161,6 +161,11 @@ function collectionData(){
 }
 function listArt(item){
  const tracks=item.tracks;
+ if(!listMode&&item.id!=='liked'){
+  const colors=['#edac79','#89c4bb','#9cb8e9','#c5a2e5','#eba2a6'];
+  const color=colors[Math.max(0,playlists.findIndex(x=>x.id===item.id))%colors.length];
+  return '<i class="list-art folder-art" style="--folder:'+color+'">'+ic('folder',32)+'</i>';
+ }
  let art=item.id==='liked'?ic('heart',26):listMode===2?ic('folder',28):!tracks.length?ic('playlists',26):
   tracks.length>=4?tracks.slice(0,4).map(cover).join(''):cover(tracks[0]);
  return '<i class="list-art'+(item.id==='liked'?' liked':'')+'">'+art+'</i>';
@@ -169,22 +174,29 @@ function listEntry(x,i,op){
  const count=x.keys?.length??x.tracks.length;
  return btn(op,x.name,listArt(x)+copy(x.name,count+'곡')+ic('forward',17),'list-entry',i);
 }
+function folderShelf(){
+ return '<section class="folder-shelf" aria-label="내 폴더 바로가기">'+
+  btn('openLiked','좋아요한 노래',ic('heart',16)+'좋아요 <b>'+favorites.size+'</b>','quick-loved')+
+  btn('newList','새 폴더',ic('plus',16)+'새 폴더','quick-new')+
+  playlists.map((x,i)=>btn('quickFolder',x.name,ic('folder',17)+'<span>'+esc(x.name)+'</span><b>'+x.keys.length+'</b>','',i)).join('')+
+  '</section>';
+}
 function collectionPage(){
  visibleLists=collectionData();
  const item=visibleLists.find(x=>x.id===activeList);
  if(!item){
   activeList='';shown=[];
-  const modes=['내 목록','아티스트','폴더'];
-  return header('재생목록',true)+'<div class="list-modes">'+modes.map((label,i)=>btn('listMode',label,label,listMode===i?'chosen':'',i)).join('')+'</div>'+
+  const modes=['내 폴더','아티스트','파일 위치'];
+  return header('폴더',true)+'<div class="list-modes">'+modes.map((label,i)=>btn('listMode',label,label,listMode===i?'chosen':'',i)).join('')+'</div>'+
    '<section class="list-index">'+visibleLists.map((x,i)=>listEntry(x,i,'openList')).join('')+'</section>'+
-   (!listMode&&!playlists.length?'<div class="list-guide"><h2>자주 듣는 곡을 모아 보세요</h2><p>찬양, 운전할 때, 잠들기 전처럼 이름을 짓고<br>한 곡을 여러 목록에 담을 수 있어요.</p>'+action('newList','첫 재생목록 만들기','primary')+'</div>':'')+
+   (!listMode&&!playlists.length?'<div class="list-guide"><h2>자주 듣는 곡을 모아 보세요</h2><p>찬양, 가요, 운전할 때처럼 이름을 짓고<br>한 곡을 여러 폴더에 담을 수 있어요.</p>'+action('newList','첫 폴더 만들기','primary')+'</div>':'')+
    (!names.length?'<div class="list-guide">'+action(canPickFolder?'listenFolder':'add',canPickFolder?'VLC 음악 불러오기':'음악 추가')+'</div>':'');
  }
  shown=item.tracks;
  const editable=!listMode&&item.id!=='liked',missing=(item.keys?.length||0)-shown.length;
  const subtitle=shown.length+'곡'+(shown.length&&shown.every(t=>t.duration)?' · '+fmt(Math.round(shown.reduce((s,t)=>s+t.duration,0))):'');
- return '<div class="list-head">'+btn('allLists','재생목록으로',ic('back',19)+'재생목록')+'<em></em>'+
-  (editable?btn('editList','곡 추가 및 편집','곡 추가·편집')+icon('listMenu','재생목록 옵션','dots',21):'')+'</div>'+
+ return '<div class="list-head">'+btn('allLists','폴더로',ic('back',19)+'폴더')+'<em></em>'+
+  (editable?btn('editList','곡 추가 및 편집','곡 추가·편집')+icon('listMenu','폴더 옵션','dots',21):'')+'</div>'+
   '<div class="list-title">'+listArt(item)+'<div><h1>'+esc(item.name)+'</h1><p>'+subtitle+'</p></div></div>'+
   (missing>0?'<aside class="list-info">'+missing+'곡을 아직 열지 못했습니다. '+btn(canPickFolder?'listenFolder':'add','음악 다시 열기',canPickFolder?'VLC 다시 열기':'음악 다시 열기')+'</aside>':'')+
   (shown.length?actions(false)+sequenceButton()+'<section class="songs">'+shown.map((t,i)=>row(t,i,false)).join('')+'</section>':
@@ -200,11 +212,11 @@ function editList(item=null,seed=[]){
   available.push({key,title:name||'열 수 없는 곡',artist:'현재 열 수 없음',art:0});
  }
  draft={id:item?.id,keys,available};
- modal(item?'재생목록 편집':'새 재생목록',
-  '<label>목록 이름<input id="listName" maxlength="48" autocomplete="off" placeholder="예) 찬양, 운전할 때" value="'+esc(item?.name||'')+'"></label>'+
-  (available.length?'<input type="search" id="listSearch" placeholder="제목 또는 아티스트 검색" aria-label="목록에 담을 곡 검색">'+
+ modal(item?'폴더 편집':'새 폴더',
+  '<label>폴더 이름<input id="listName" maxlength="48" autocomplete="off" placeholder="예) 찬양, 가요" value="'+esc(item?.name||'')+'"></label>'+
+  (available.length?'<input type="search" id="listSearch" placeholder="제목 또는 아티스트 검색" aria-label="폴더에 담을 곡 검색">'+
    '<div class="pick-tools"><span id="selectedCount"></span>'+btn('pickAll','표시된 곡 전체 선택','전체 선택')+'</div><section class="pick-rows" id="pickRows"></section>':
-   '<p>먼저 빈 목록을 만들고 음악을 불러온 뒤 곡을 담을 수 있습니다.</p>')+
+   '<p>먼저 빈 폴더를 만들고 음악을 불러온 뒤 곡을 담을 수 있습니다.</p>')+
   '<div class="pick-save">'+action('saveList','저장','primary')+'</div>');
  if(available.length)renderPicker();
  if(!item)$('listName').focus();
@@ -234,8 +246,8 @@ function refreshPicks(){
 }
 function commitList(){
  const name=$('listName').value.trim().normalize();
- if(!name)return notify('목록 이름을 입력하세요.');
- if(playlists.some(x=>x.id!==draft.id&&x.name.toLocaleLowerCase()===name.toLocaleLowerCase())||name==='좋아요한 노래')return notify('같은 이름의 목록이 있습니다.');
+ if(!name)return notify('폴더 이름을 입력하세요.');
+ if(playlists.some(x=>x.id!==draft.id&&x.name.toLocaleLowerCase()===name.toLocaleLowerCase())||name==='좋아요한 노래'||name==='좋아요')return notify('같은 이름의 폴더가 있습니다.');
  const item={id:draft.id||'list:'+Date.now(),name,keys:[...draft.keys]};
  if(!saveLists(draft.id?playlists.map(x=>x.id===draft.id?item:x):[item,...playlists]))return;
  closeModal();draft=null;
@@ -244,19 +256,19 @@ function commitList(){
 }
 function listMenu(){
  const item=playlists.find(x=>x.id===activeList);
- if(item)modal(item.name,action('editList','이름과 노래 편집')+action('deleteList','재생목록 삭제','danger'));
+ if(item)modal(item.name,action('editList','이름과 노래 편집')+action('deleteList','폴더 삭제','danger'));
 }
 function pickDestination(){
- modal('재생목록에 추가','<p>'+esc(editing.title)+'</p>'+action('newWithSong','＋ 새 재생목록','primary')+
+ modal('폴더에 담기','<p>'+esc(editing.title)+'</p>'+action('newWithSong','＋ 새 폴더','primary')+
   playlists.map((x,i)=>btn('putSong',x.name,copy(x.name,x.keys.length+'곡')+ic(x.keys.includes(editing.key)?'check':'plus',19),'destination',i)).join(''));
 }
 function changeList(item,remove){
  if(!item||!editing)return;
  const keys=new Set(item.keys);
- if(!remove&&keys.has(editing.key))return notify('이미 이 목록에 있는 곡입니다.');
+ if(!remove&&keys.has(editing.key))return notify('이미 이 폴더에 있는 곡입니다.');
  if(remove)keys.delete(editing.key);else keys.add(editing.key);
  if(!saveLists(playlists.map(x=>x.id===item.id?{...x,keys:[...keys]}:x)))return;
- closeModal();render(true);notify(remove?'이 목록에서만 뺐습니다. 원본은 그대로입니다.':'‘'+item.name+'’에 담았습니다.');
+ closeModal();render(true);notify(remove?'이 폴더에서만 뺐습니다. 원본은 그대로입니다.':'‘'+item.name+'’에 담았습니다.');
 }
 function render(keep=false){
  let old=$('main').scrollTop,focus=document.activeElement?.id==='find',caret=$('find')?.selectionStart;
@@ -273,7 +285,7 @@ function render(keep=false){
   let t=shown[0],total=shown.every(x=>x.duration)?' · '+fmt(shown.reduce((s,x)=>s+x.duration,0)):'';
   out='<div class="light albumLight">'+cover(t)+'</div><div class="edge">'+icon('back','이전','back',20)+icon('albumOptions','앨범 옵션','dots',20)+'</div><section class="detail">'+cover(t)+'<h2>'+esc(t.album)+'</h2><div class="credit">'+esc(new Set(shown.map(x=>x.artist)).size===1?t.artist:'여러 아티스트')+'</div><div class="duration">'+shown.length+'곡'+total+'</div></section>'+actions(true)+'<section class="tracks">'+shown.map((t,i)=>row(t,i,true)).join('')+'</section>';
  }else{
-  shown=list;out=header(screen==='albums'?'앨범':'노래');
+  shown=list;out=header(screen==='albums'?'앨범':'노래')+(searching?'':folderShelf());
   if(!list.length){
    const install=showInstall&&!names.length&&!transfer;
    const folder=canPickFolder&&!names.length&&!transfer;
@@ -297,7 +309,7 @@ function render(keep=false){
 }
 function bar(){
  $('foot').innerHTML=(current?'<div class="mini">'+btn('expand','재생 화면',cover(current)+copy(current.title,current.artist),'open')+icon('toggle',playing?'일시정지':'재생',playing?'pause':'play',24)+icon('next','다음 곡','skip',26)+'</div>':'')+
- '<nav class="tabs">'+btn('albums','앨범',ic('albums',24)+'앨범',screen==='album'||screen==='albums'?'on':'')+btn('songs','노래',ic('music',25)+'노래',screen==='songs'?'on':'')+btn('playlists','재생목록',ic('playlists',24)+'재생목록',screen==='playlists'?'on':'')+'</nav>';
+ '<nav class="tabs">'+btn('albums','앨범',ic('albums',24)+'앨범',screen==='album'||screen==='albums'?'on':'')+btn('songs','노래',ic('music',25)+'노래',screen==='songs'?'on':'')+btn('playlists','폴더',ic('folder',24)+'폴더',screen==='playlists'?'on':'')+'</nav>';
  if(!$('full').hidden)player();
 }
 function player(){
@@ -494,7 +506,7 @@ function menu(t){
  const inside=screen==='playlists'&&playlists.some(x=>x.id===activeList&&x.keys.includes(t.key));
  const origin={session:'바로 듣기',local:copyLocation+'에 저장됨',pc:'노트북에서 재생'}[t.source];
  modal(t.title,'<p>'+(origin?'<b class="origin">'+origin+'</b><br>':'')+esc(t.name)+'</p>'+
- action('putInList','재생목록에 추가','primary')+(inside?action('takeFromList','이 재생목록에서 빼기'):'')+
+ action('putInList','폴더에 담기','primary')+(inside?action('takeFromList','이 폴더에서 빼기'):'')+
  action('like',favorites.has(t.key)?'좋아요 취소':'좋아요')+action('edit','노래 정보와 표지 편집')+action('showAlbum','앨범 보기')+
  (t.source==='pc'&&!desktop?action('saveOne',copyLocation+'에 저장')+'<a class="action" href="'+t.url+'?download" download="'+esc(t.name)+'">파일로 다운로드</a>':'')+
  (!inside&&t.source==='local'?action('removeLocal',copyLocation+'의 사본 삭제','danger'):'')+
@@ -520,7 +532,13 @@ function saveTags(group){
  if(screen==='album')selected=editing.group;
  assignArt();write('edits',edits);closeModal();render(true);
 }
-function like(t){favorites.has(t.key)?favorites.delete(t.key):favorites.add(t.key);write('favorites',[...favorites]);closeModal();render(true)}
+function like(t){
+ const liked=favorites.has(t.key);
+ if(liked)favorites.delete(t.key);else favorites.add(t.key);
+ const saved=write('favorites',[...favorites]);
+ closeModal();render(true);
+ if(saved)notify(liked?'좋아요 폴더에서 뺐습니다.':'♥ 좋아요 폴더에 담았습니다.');
+}
 function installHelp(){
  modal('홈 화면에 추가하기',
   '<div class="installSteps"><img class="brand" src="icon.png" width="54" height="54" alt=""><strong>Music Player</strong></div>'+
@@ -577,7 +595,11 @@ document.addEventListener('click',e=>{
  const selectedList=playlists.find(x=>x.id===activeList);
  if(sequence&&(op==='shuffle'||op==='repeat'))return notify('노래 목록에서 곡을 눌러 일반 재생으로 바꾸면 사용할 수 있어요.');
  switch(op){
- case 'playlists':case 'allLists':screen='playlists';activeList='';searching=false;search='';render();break;
+ case 'openLiked':case 'quickFolder':
+  activeList=op==='openLiked'?'liked':playlists[i].id;listMode=0;screen='playlists';searching=false;search='';render();break;
+ case 'playlists':case 'allLists':
+  if(op==='playlists')listMode=0;
+  screen='playlists';activeList='';searching=false;search='';render();break;
  case 'listMode':listMode=i;activeList='';render();break;
  case 'openList':activeList=visibleLists[i].id;render();break;
  case 'newList':editList();break;
@@ -595,8 +617,8 @@ document.addEventListener('click',e=>{
   refreshPicks();break;
  case 'saveList':commitList();break;
  case 'listMenu':listMenu();break;
- case 'deleteList':if(selectedList)modal('재생목록을 삭제할까요?','<p>‘'+esc(selectedList.name)+'’ 목록만 삭제합니다. 원본 음악과 다른 목록은 그대로 남습니다.</p>'+action('confirmDeleteList','목록만 삭제','danger')+action('close','취소'));break;
- case 'confirmDeleteList':if(selectedList&&saveLists(playlists.filter(x=>x.id!==activeList))){activeList='';closeModal();render();notify('재생목록만 삭제했습니다.')}break;
+ case 'deleteList':if(selectedList)modal('폴더를 삭제할까요?','<p>‘'+esc(selectedList.name)+'’ 폴더만 삭제합니다. 원본 음악과 다른 폴더는 그대로 남습니다.</p>'+action('confirmDeleteList','폴더만 삭제','danger')+action('close','취소'));break;
+ case 'confirmDeleteList':if(selectedList&&saveLists(playlists.filter(x=>x.id!==activeList))){activeList='';closeModal();render();notify('폴더만 삭제했습니다.')}break;
  case 'putInList':pickDestination();break;
  case 'newWithSong':editList(null,[editing.key]);break;
  case 'putSong':changeList(playlists[i],false);break;
@@ -859,7 +881,7 @@ async function prepareOffline(){
   const reg=await navigator.serviceWorker.register('./sw.js');
   await navigator.serviceWorker.ready;
   const shell=['index.html','music.css','music.js','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
-  const cacheName='music-player:'+reg.scope+':3';
+  const cacheName='music-player:'+reg.scope+':4';
   if(await caches.has(cacheName)){
    const cache=await caches.open(cacheName);
    const urls=new Set((await cache.keys()).map(req=>req.url));

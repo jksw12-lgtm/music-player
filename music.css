@@ -242,6 +242,19 @@ footer{background:linear-gradient(transparent,#141517ec 45%,#141517 77%)}
 .list-entry>.ic{color:#8a8a93}
 .list-art{display:flex;width:63px;aspect-ratio:1;background:#2a2b30;border-radius:12px;color:var(--red);flex:none;align-items:center;justify-content:center;overflow:hidden}
 .list-art.liked{color:white;background:linear-gradient(145deg,#f36879,#b52c50)}
+.list-art.folder-art{color:var(--folder);background:color-mix(in srgb,var(--folder) 14%,#191a1e)}
+.folder-art .ic{stroke-width:1.7}
+.folder-shelf{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 20px 16px}
+.folder-shelf::-webkit-scrollbar{display:none}
+.folder-shelf button{background:#292a2f;min-height:42px;border-radius:14px;gap:7px;padding:0 14px;font-size:14px;font-weight:580;flex-shrink:0}
+.folder-shelf button span{max-width:144px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folder-shelf .ic{color:#edac79}
+.folder-shelf b{font-size:12px;color:#b5b5bc;font-weight:520}
+.folder-shelf .quick-loved{background:#39232b;color:#ff8797}
+.quick-loved b,.quick-loved .ic{color:#ff7487}
+.quick-new .ic{color:#d5d5dc}
+.folder-shelf+.empty{padding-top:clamp(10px,5vh,54px)}
+@media(max-height:740px){.folder-shelf+.empty{padding-top:8px}.folder-shelf+.empty img{display:none}}
 .list-art .cover{width:100%;border-radius:0}
 .list-art:has(.cover:nth-child(2)){display:grid;grid-template-columns:1fr 1fr}
 .list-guide{max-width:365px;text-align:center;margin:32px auto;padding:0 24px}
