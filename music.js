@@ -20,7 +20,6 @@ const defs={
 defs.loud=defs.speak+defs.loud;
 defs.playlists='<path d="M3 5h17M3 11h9M3 17h7"/><path d="M15 11.7v8.2l6.6-4.1z" stroke-linejoin="round"/>';
 defs.check='<path d="m5 12 4.5 4.5L20 6"/>';
-defs.pencil='<path d="M15 5l4 4M4 16 17 3a2.8 2.8 0 0 1 4 4L8 20l-5 1z"/>';
 defs.forward='<path d="m9 5 7 7-7 7"/>';
 defs.folder='<path d="M2 7V5a1 1 0 0 1 1-1h6l2 2h10a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7ZM2 10h20"/>';
 function ic(n,s=22,c=''){return '<svg class="ic '+c+'" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+defs[n]+'</svg>'}
@@ -32,7 +31,9 @@ const canPickFolder=webPlayer&&'webkitdirectory' in $('listenFolder');
 const homeApp=webPlayer&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches);
 const transfer=document.body.dataset.melo==='transfer';
 const needsLaptop=webPlayer&&!!document.body.dataset.melo&&!window.isSecureContext;
-const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isPad=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const appleMobile=isPad||/iPhone|iPod/.test(navigator.userAgent);
+const deviceName=isPad?'아이패드':'아이폰',deviceFolder=isPad?'나의 iPad':'나의 iPhone';
 const showInstall=webPlayer&&!homeApp&&appleMobile;
 const copyLocation=homeApp||desktop?'이 앱':'이 브라우저';
 const send=(op,data={})=>native?.postMessage({op,...data});
@@ -82,11 +83,11 @@ else motionPref.addListener?.(syncMotion);
 function accessHint(){
  if(!webPlayer||transfer)return '';
  const text=needsLaptop?'이 QR 주소는 다시 열 때 노트북이 필요합니다.':offlineReady?'오프라인 실행 준비 완료':offlineFailed?'인터넷에 연결한 뒤 다시 열어 주세요.':window.isSecureContext?'오프라인 실행 준비 중':'';
- return text?'<p class="accessHint" role="status">'+text+' · v8</p>':'';
+ return text?'<p class="accessHint" role="status">'+text+' · v9</p>':'';
 }
 function folderAction(){
  return action('listenFolder','VLC 음악 불러오기','primary')+
-  '<p>나의 iPhone → VLC에 들어가서 <b>열기</b>를 누르세요. VLC 앱에 저장한 곡을 하위 폴더까지 한 번에 읽습니다. 음악은 따로 저장하지 않습니다.</p>';
+  '<p>'+deviceFolder+' → VLC에 들어가서 <b>열기</b>를 누르세요. VLC 앱에 저장한 곡을 하위 폴더까지 한 번에 읽습니다. 음악은 따로 저장하지 않습니다.</p>';
 }
 function notify(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('toast').hidden=true,3300)}
 function modal(title,html){
@@ -207,13 +208,13 @@ function listArt(item){
   tracks.length>=4?tracks.slice(0,4).map(t=>cover(t)).join(''):cover(tracks[0]);
  return '<i class="list-art'+(item.id==='liked'?' liked':'')+'">'+art+'</i>';
 }
-function renameButton(x,i){
- return btn('renameList','이름 변경 · '+x.name,ic('pencil',15)+'이름 변경','rename-button',i);
+function folderOptions(x,i){
+ return btn('listMenu',x.name+' 폴더 메뉴',ic('dots',21),'folder-more',i);
 }
 function listEntry(x,i,op){
  const count=x.keys?.length??x.tracks.length;
- const open=btn(op,x.name,listArt(x)+copy(x.name,count+'곡')+ic('forward',17),'list-entry',i);
- return listMode?open:'<div class="folder-row">'+open+renameButton(x,i)+'</div>';
+ const open=btn(op,x.name,listArt(x)+copy(x.name,count+'곡')+(listMode?ic('forward',17):''),'list-entry',i);
+ return listMode?open:'<div class="folder-row">'+open+folderOptions(x,i)+'</div>';
 }
 function folderShelf(){
  return '<section class="folder-shelf" aria-label="내 폴더 바로가기">'+
@@ -238,9 +239,9 @@ function collectionPage(){
  const editable=!listMode&&item.id!=='liked',missing=(item.keys?.length||0)-shown.length;
  const subtitle=shown.length+'곡'+(shown.length&&shown.every(t=>t.duration)?' · '+fmt(Math.round(shown.reduce((s,t)=>s+t.duration,0))):'');
  return '<div class="list-head">'+btn('allLists','폴더로',ic('back',19)+'폴더')+'<em></em>'+
-  (editable?btn('editList','곡 추가 및 편집','곡 추가·편집')+icon('listMenu','폴더 옵션','dots',21):'')+'</div>'+
-  '<div class="list-title">'+listArt(item)+'<div><h1>'+esc(item.name)+'</h1><p>'+subtitle+'</p>'+
-  (!listMode?renameButton(item,visibleLists.indexOf(item)):'')+'</div></div>'+
+  (editable?btn('editList','곡 추가 및 편집','곡 추가·편집'):'')+
+  (!listMode?folderOptions(item,visibleLists.indexOf(item)):'')+'</div>'+
+  '<div class="list-title">'+listArt(item)+'<div><h1>'+esc(item.name)+'</h1><p>'+subtitle+'</p></div></div>'+
   (listMode===2?'<div class="list-info">'+btn('groupLocation','이 곡들로 새 폴더 만들기',ic('plus',18)+'이 곡들로 새 폴더 만들기')+'</div>':'')+
   (missing>0?'<aside class="list-info">'+missing+'곡을 아직 열지 못했습니다. '+btn(canPickFolder?'listenFolder':'add','음악 다시 열기',canPickFolder?'VLC 다시 열기':'음악 다시 열기')+'</aside>':'')+
   (shown.length?actions(false)+sequenceButton()+'<section class="songs">'+shown.map((t,i)=>row(t,i,false)).join('')+'</section>':
@@ -326,9 +327,11 @@ function commitList(){
  if($('full').hidden){screen='playlists';listMode=0;activeList=item.id;render()}
  notify('‘'+name+'’에 '+item.keys.length+'곡을 담았습니다.');
 }
-function listMenu(){
- const item=playlists.find(x=>x.id===activeList);
- if(item)modal(item.name,action('editList','이름과 노래 편집')+action('deleteList','폴더 삭제','danger'));
+function listMenu(item){
+ if(!item||listMode)return;
+ draft={menuId:item.id};
+ modal(item.name,action('renameList','폴더 이름 변경')+
+  (item.id==='liked'?'':action('editList','곡 추가·편집')+action('deleteList','폴더 삭제','danger')));
 }
 function pickDestination(){
  modal('폴더에 담기','<p>'+esc(editing.title)+'</p>'+action('newWithSong','＋ 새 폴더','primary')+
@@ -362,11 +365,11 @@ function render(keep=false){
    const install=showInstall&&!names.length&&!transfer;
    const folder=canPickFolder&&!names.length&&!transfer;
    const again=folder&&String(read('last','')).startsWith('folder:');
-   const tip=folder?'파일 앱에서 <b>나의 iPhone → VLC</b>를 열고<br><b>열기</b>를 누르세요. '+(again?'같은 곡이 있으면<br>'+fmt(read('pos',0))+'부터 이어 들을 수 있어요.':'원본은 그대로 둡니다.'):
+   const tip=folder?'파일 앱에서 <b>'+deviceFolder+' → VLC</b>를 열고<br><b>열기</b>를 누르세요. '+(again?'같은 곡이 있으면<br>'+fmt(read('pos',0))+'부터 이어 들을 수 있어요.':'원본은 그대로 둡니다.'):
     install?'Safari의 공유 버튼에서 <b>홈 화면에 추가</b>를<br>누르면 이 아이콘으로 열 수 있어요.':
-    native?'아이폰 파일 앱에서 곡을 고르거나<br>노트북의 Melo QR 코드를 스캔하세요.':
+    native?deviceName+' 파일 앱에서 곡을 고르거나<br>노트북의 Melo QR 코드를 스캔하세요.':
     homeApp?'파일 앱에서 음악을 골라 보세요.<br>VLC 폴더에 있는 곡도 선택할 수 있어요.':'기기에 있는 음악 파일을 선택해 보세요.';
-   out+='<div class="empty"><img class="brand" src="icon.png" alt=""><h2>'+(names.length?'일치하는 곡이 없습니다':folder?'아이폰에 있는 내 음악':install?'홈 화면에서 바로 듣기':'내 음악을 추가하세요')+'</h2><p>'+(names.length?'검색어나 필터를 바꿔 보세요.':tip)+'</p>'+
+   out+='<div class="empty"><img class="brand" src="icon.png" alt=""><h2>'+(names.length?'일치하는 곡이 없습니다':folder?deviceName+'에 있는 내 음악':install?'홈 화면에서 바로 듣기':'내 음악을 추가하세요')+'</h2><p>'+(names.length?'검색어나 필터를 바꿔 보세요.':tip)+'</p>'+
     (folder?action('listenFolder',again?'VLC 다시 열기':'VLC 음악 불러오기')+action('listen','파일로 선택하기','subtle')+(install?action('installHelp','홈 화면에 추가하는 방법','subtle'):''):
      install?action('installHelp','홈 화면에 추가하는 방법')+action('add','여기서 바로 듣기','subtle'):
       action(names.length?'clear':'add',names.length?'모든 곡 보기':'음악 추가'))+(!names.length?accessHint():'')+'</div>';
@@ -648,10 +651,41 @@ function play(t,startAt=0){
  if(startAt)audio.currentTime=startAt;
  metadata(t);resume();
 }
+// Extract the same square used by .cover from the bundled 4 x 4 artwork.
+// The lock screen needs an individual image, not the entire sprite sheet.
+const sessionCovers=new Map();
+let coverSheet,metadataVersion=0;
+function sessionCover(art){
+ if(sessionCovers.has(art))return sessionCovers.get(art);
+ if(!coverSheet?.naturalWidth)return null;
+ const canvas=document.createElement('canvas');
+ canvas.width=canvas.height=512;
+ const ctx=canvas.getContext('2d');
+ if(!ctx)return null;
+ const tile=coverSheet.naturalWidth/4,inset=tile*.0075/1.015;
+ ctx.drawImage(coverSheet,(art%4)*tile+inset,Math.floor(art/4)*tile+inset,
+  tile-2*inset,tile-2*inset,0,0,512,512);
+ const image={src:canvas.toDataURL('image/jpeg',.91),sizes:'512x512',type:'image/jpeg'};
+ sessionCovers.set(art,image);
+ return image;
+}
 function metadata(t){
- if('mediaSession' in navigator&&window.MediaMetadata)try{
-  navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:[{src:t.image||'icon.png'}]});
- }catch{}
+ if(native||!('mediaSession' in navigator)||!window.MediaMetadata||!loaded||!t)return;
+ const revision=++metadataVersion;
+ const publish=art=>{
+  if(revision!==metadataVersion||!loaded||current?.key!==t.key)return;
+  try{
+   navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:art?[art]:[]});
+  }catch{}
+ };
+ if(t.image)return publish({src:t.image});
+ if(!coverSheet){coverSheet=new Image();coverSheet.src='covers.png'}
+ const update=()=>{
+  if(revision!==metadataVersion)return;
+  try{publish(sessionCover(t.art??0))}catch{publish(null)}
+ };
+ if(coverSheet.complete)update();
+ else{publish(null);coverSheet.onload=update}
 }
 function resume(){
  if(!loaded)return play(current,position);
@@ -739,7 +773,7 @@ function saveTags(group){
   for(const u of [...original,...queue,current])if(u?.key===t.key)Object.assign(u,t)
  }
  if(screen==='album')selected=editing.group;
- assignArt();write('edits',edits);closeModal();render(true);
+ assignArt();write('edits',edits);closeModal();render(true);metadata(current);
 }
 function like(t){
  const liked=favorites.has(t.key);
@@ -751,12 +785,12 @@ function like(t){
 function installHelp(){
  modal('홈 화면에 추가하기',
   '<div class="installSteps"><img class="brand" src="icon.png" width="54" height="54" alt=""><strong>Music Player</strong></div>'+
-  '<ol class="steps"><li>Safari에서 <b>공유</b>를 누르세요.</li><li><b>홈 화면에 추가</b>를 선택하세요.</li><li><b>웹 앱으로 열기</b>를 켜고 <b>추가</b>를 누르세요.</li></ol>'+
+  '<ol class="steps"><li>Safari에서 <b>공유</b>를 누르세요.</li><li><b>홈 화면에 추가</b>를 선택하세요. 보이지 않으면 <b>더 보기</b>를 누르세요.</li><li><b>웹 앱으로 열기</b>를 켜고 <b>추가</b>를 누르세요.</li></ol>'+
   '<p>홈 화면의 Music Player를 한 번 열어 두세요. '+(canPickFolder?'‘VLC 음악 불러오기’로 원본을 그대로 들을 수 있습니다.':'‘기존 파일 바로 듣기’에서 음악을 선택하세요.')+'</p>'+
   (needsLaptop?'<p>다시 열 때는 노트북에서 Melo의 QR 화면을 켜 두고 같은 Wi-Fi에 연결하세요.</p>':'<p>홈 화면에서 ‘오프라인 실행 준비 완료’를 확인하세요. 웹사이트 데이터를 지우면 다시 인터넷에 연결해야 합니다.</p>')+action('close','확인','primary'));
 }
 function receiveMenu(){
- modal('노트북에서 받기','<p>노트북에서 곡을 고르고 <b>파일 받기 → 전송 시작</b>을 누르세요. 아이폰 카메라로 QR을 열고 Safari에서 공유 → 복사를 누른 뒤 여기로 돌아오세요.</p>'+
+ modal('노트북에서 받기','<p>노트북에서 곡을 고르고 <b>파일 받기 → 전송 시작</b>을 누르세요. '+deviceName+' 카메라로 QR을 열고 Safari에서 공유 → 복사를 누른 뒤 여기로 돌아오세요.</p>'+
   '<label>이번 전송 주소<input id="receiveLink" type="url" placeholder="길게 눌러 붙여넣기" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></label>'+
   action('receiveNow','목록 확인','primary'));
 }
@@ -786,7 +820,7 @@ function addMenu(){
  modal('음악 추가',
  (native?action('folder',linkedFolder?'다른 음악 폴더 선택':'기존 음악 폴더 연결','primary')+
  (linkedFolder?'<p>연결된 폴더 · '+esc(linkedFolder)+'</p>'+action('refreshFolder','곡 목록 새로 고침')+action('unlink','폴더 연결 해제'):
- '<p>파일 앱에서 ‘나의 iPhone’ 아래 VLC 폴더가 보이면 선택하세요. 폴더 안의 음악은 복사하지 않습니다.</p>'):
+ '<p>파일 앱에서 ‘'+deviceFolder+'’ 아래 VLC 폴더가 보이면 선택하세요. 폴더 안의 음악은 복사하지 않습니다.</p>'):
  (canPickFolder?folderAction():'')+action('listen','기존 파일 바로 듣기',canPickFolder?'':'primary')+'<p>플레이어를 새로 열면 '+(canPickFolder?'VLC 또는 파일':'파일')+'을 다시 선택하세요. 원본은 유지됩니다.</p>')+
  action('choose',native?'파일 앱에서 복사':desktop?'PC에서 음악 추가':copyLocation+'에 복사')+
  (native?action('scan','노트북의 Melo QR 스캔')+'<p>같은 Wi-Fi에서 Melo의 파일 받기 화면에 나온 QR을 스캔하세요.</p>':
@@ -801,7 +835,7 @@ document.addEventListener('click',e=>{
  if(e.target===$('shade'))return closeModal();
  const b=e.target.closest('[data-op]');if(!b)return;
  const op=b.dataset.op,i=+b.dataset.i;
- const selectedList=playlists.find(x=>x.id===activeList);
+ const selectedList=playlists.find(x=>x.id===(draft?.menuId??activeList));
  if(sequence&&(op==='shuffle'||op==='repeat'))return notify('노래 목록에서 곡을 눌러 일반 재생으로 바꾸면 사용할 수 있어요.');
  switch(op){
  case 'openLiked':case 'quickFolder':
@@ -811,7 +845,7 @@ document.addEventListener('click',e=>{
   screen='playlists';activeList='';searching=false;search='';render();break;
  case 'listMode':listMode=i;activeList='';render();break;
  case 'openList':activeList=visibleLists[i].id;render();break;
- case 'renameList':renameList(visibleLists[i]);break;
+ case 'renameList':renameList(visibleLists.find(x=>x.id===draft?.menuId));break;
  case 'saveName':saveName();break;
  case 'groupLocation':editList(null,shown.map(t=>t.key));break;
  case 'newList':editList();break;
@@ -828,9 +862,9 @@ document.addEventListener('click',e=>{
   }
   refreshPicks();break;
  case 'saveList':commitList();break;
- case 'listMenu':listMenu();break;
+ case 'listMenu':listMenu(visibleLists[i]);break;
  case 'deleteList':if(selectedList)modal('폴더를 삭제할까요?','<p>‘'+esc(selectedList.name)+'’ 폴더만 삭제합니다. 원본 음악과 다른 폴더는 그대로 남습니다.</p>'+action('confirmDeleteList','폴더만 삭제','danger')+action('close','취소'));break;
- case 'confirmDeleteList':if(selectedList&&saveLists(playlists.filter(x=>x.id!==activeList))){activeList='';closeModal();render();notify('폴더만 삭제했습니다.')}break;
+ case 'confirmDeleteList':if(selectedList&&saveLists(playlists.filter(x=>x.id!==selectedList.id))){activeList='';closeModal();render();notify('폴더만 삭제했습니다.')}break;
  case 'putInList':pickDestination();break;
  case 'newWithSong':editList(null,[editing.key]);break;
  case 'putSong':changeList(playlists[i],false);break;
@@ -1091,7 +1125,14 @@ async function scan(list){
   }
  }
  await Promise.all([worker(),worker(),worker()]);
- if(r===round){assignArt();write('times',times);if(current){let t=names.find(x=>x.key===current.key);if(t)Object.assign(current,t)}if(!composing)render(true)}
+ if(r===round){
+  assignArt();write('times',times);
+  if(current){
+   const t=names.find(x=>x.key===current.key);
+   if(t){Object.assign(current,t);metadata(current)}
+  }
+  if(!composing)render(true);
+ }
 }
 window.musicEvent=function(e){
  switch(e.event){
@@ -1115,8 +1156,8 @@ async function prepareOffline(){
  try{
   const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   await navigator.serviceWorker.ready;
-  const shell=['index.html?v=8','music.css?v=8','music.js?v=8','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
-  const cacheName='music-player:'+reg.scope+':8';
+  const shell=['index.html?v=9','music.css?v=9','music.js?v=9','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
+  const cacheName='music-player:'+reg.scope+':9';
   // The previous worker can be ready before the browser begins checking for the new one.
   if(!reg.installing&&!reg.waiting&&!await caches.has(cacheName))await reg.update();
   // During an upgrade ready can still point at the previous active worker.
@@ -1135,10 +1176,10 @@ async function prepareOffline(){
    offlineReady=shell.every(file=>urls.has(new URL(file,reg.scope).href));
   }
   if(!offlineReady)throw Error();
-  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='오프라인 실행 준비 완료 · v8';
+  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='오프라인 실행 준비 완료 · v9';
  }catch{
   offlineFailed=true;
-  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='인터넷에 연결한 뒤 다시 열어 주세요. · v8';
+  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='인터넷에 연결한 뒤 다시 열어 주세요. · v9';
   notify('오프라인 실행을 준비하지 못했습니다. 연결을 확인하세요.');
  }
 }
