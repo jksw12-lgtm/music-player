@@ -83,7 +83,7 @@ else motionPref.addListener?.(syncMotion);
 function accessHint(){
  if(!webPlayer||transfer)return '';
  const text=needsLaptop?'이 QR 주소는 다시 열 때 노트북이 필요합니다.':offlineReady?'오프라인 실행 준비 완료':offlineFailed?'인터넷에 연결한 뒤 다시 열어 주세요.':window.isSecureContext?'오프라인 실행 준비 중':'';
- return text?'<p class="accessHint" role="status">'+text+' · v10</p>':'';
+ return text?'<p class="accessHint" role="status">'+text+' · v11</p>':'';
 }
 function folderAction(){
  return action('listenFolder','VLC 음악 불러오기','primary')+
@@ -156,7 +156,7 @@ function sorted(arr){
 }
 const sortNames=['최근 추가순','제목순','아티스트순'];
 function header(title,organizing=false){
- return '<div class="top"><img class="brand" src="icon.png" alt="" width="29" height="29"><strong>Music Player</strong><span class="appVersion">v10</span><em></em>'+
+ return '<div class="top"><img class="brand" src="icon.png" alt="" width="29" height="29"><strong>Music Player</strong><span class="appVersion">v11</span><em></em>'+
  (organizing?'':icon('search','검색','search',23))+icon('add','음악 추가','plus',26)+'</div><div class="heading"><h1>'+title+'</h1><em></em>'+
  (organizing?btn('newList','새 폴더',ic('plus',18)+'새 폴더')+'</div>':
  btn('sort','정렬 및 필터',esc(filtered?'좋아요':sortNames[order])+ic('sort',17))+'</div><div id="tools"'+(searching?'':' hidden')+'><input type="search" id="find" placeholder="앨범, 노래, 아티스트 검색" aria-label="검색" value="'+esc(search)+'"></div>');
@@ -613,7 +613,7 @@ function skip(n,auto=false){
  play(queue[(i+queue.length)%queue.length]);
 }
 audio.onplay=()=>changed(true);
-audio.onplaying=()=>{changed(true);refreshMeters()};
+audio.onplaying=()=>{changed(true);registerPlaybackControls();refreshMeters()};
 audio.onpause=()=>{changed(false);remember()};
 audio.onended=()=>skip(1,true);
 audio.ontimeupdate=syncAudio;
@@ -628,10 +628,21 @@ audio.onerror=()=>{
  if(sequence&&audio.error){play(current,position);notify('이 기기에서 연속 재생이 어려워 일반 재생으로 전환합니다.')}
  else if(audio.getAttribute('src')){changed(false);notify('이 곡을 열지 못했습니다. 파일 형식을 확인하세요.')}
 };
-if('mediaSession' in navigator&&!native){
- for(let [name,fn] of Object.entries({play:resume,pause,previoustrack:()=>skip(-1),nexttrack:()=>skip(1),seekto:e=>sequence?seekSequence(e.seekTime):seek(e.seekTime)}))
- try{navigator.mediaSession.setActionHandler(name,fn)}catch{}
+// WebKit may replace the initial commands when the audio element becomes active.
+// Reassert track navigation once playback starts, keeping direct timeline seeking.
+function registerPlaybackControls(){
+ if(native||!navigator.mediaSession)return;
+ const actions={
+  play:resume,pause,
+  seekto:e=>sequence?seekSequence(e.seekTime):seek(e.seekTime),
+  previoustrack:()=>skip(-1),nexttrack:()=>skip(1),
+  seekbackward:null,seekforward:null
+ };
+ for(const [name,handler] of Object.entries(actions)){
+  try{navigator.mediaSession.setActionHandler(name,handler)}catch{}
+ }
 }
+registerPlaybackControls();
 
 function menu(t){
  editing=t;
@@ -1053,8 +1064,8 @@ async function prepareOffline(){
  try{
   const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   await navigator.serviceWorker.ready;
-  const shell=['index.html?v=10','music.css?v=10','music.js?v=10','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
-  const cacheName='music-player:'+reg.scope+':10';
+  const shell=['index.html?v=11','music.css?v=11','music.js?v=11','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
+  const cacheName='music-player:'+reg.scope+':11';
   // The previous worker can be ready before the browser begins checking for the new one.
   if(!reg.installing&&!reg.waiting&&!await caches.has(cacheName))await reg.update();
   // During an upgrade ready can still point at the previous active worker.
@@ -1074,10 +1085,10 @@ async function prepareOffline(){
   }
   if(!offlineReady)throw Error();
   if(homeApp)watchPlayerUpdates(reg,cacheName);
-  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='오프라인 실행 준비 완료 · v10';
+  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='오프라인 실행 준비 완료 · v11';
  }catch{
   offlineFailed=true;
-  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='인터넷에 연결한 뒤 다시 열어 주세요. · v10';
+  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='인터넷에 연결한 뒤 다시 열어 주세요. · v11';
   notify('오프라인 실행을 준비하지 못했습니다. 연결을 확인하세요.');
  }
 }
@@ -1097,6 +1108,7 @@ function restorePlayback(){
  if(loaded&&current&&!native){
   syncAudio();
   changed(!audio.paused&&!audio.ended);
+  if(playing)registerPlaybackControls();
  }
  if(current&&(screen==='albums'||screen==='album'))render(true);
  else refreshMeters();
