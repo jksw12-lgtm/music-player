@@ -107,6 +107,11 @@ button.icon{min-width:40px;min-height:41px}
 .heading h1{font-size:32px}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .tile{display:block;width:100%;min-width:0}
+.albumStatus{display:inline-flex;position:absolute;bottom:9px;left:9px;align-items:center;gap:5px;padding:3px 10px 3px 7px;border-radius:20px;color:white;background:#101014dc;border:1px solid #ffffff26;box-shadow:0 2px 6px #0003;font-size:12px;line-height:22px;font-weight:650;white-space:nowrap;pointer-events:none}
+.albumStatus .playing-bars{color:#ff6577;transform:scale(.76);margin:0 -2px}
+.albumStatus .ic{color:#ff8591;margin:4px 2px}
+.currentAlbum .copy strong{color:#ff7284}
+.currentAlbum .cover:after{box-shadow:inset 0 0 0 2px #ff6476}
 .tile .cover{width:100%;transition:filter .18s,transform .25s}
 .tile:hover .cover{filter:brightness(1.095);transform:translateY(-2px)}
 .cover.has:before{display:none}
@@ -354,6 +359,8 @@ footer{background:linear-gradient(transparent,#141517ec 45%,#141517 77%)}
 .motionChoice i:after{content:"";display:block;width:22px;height:22px;border-radius:50%;background:white}
 .motionChoice[aria-checked=true] i{background:#ff6073}
 .motionChoice[aria-checked=true] i:after{margin-left:auto}
+.motionChoice+.motionChoice{margin-top:5px;padding-top:10px;border-top:0;min-height:46px}
+@media(max-height:680px){.sheet:has(.prefs){padding-top:6px;padding-bottom:calc(10px + var(--foot))}.prefs .motionChoice{margin-top:5px;padding-top:8px;min-height:44px}.prefs .themeHeading{margin-top:13px}.sheet:has(.prefs) header{margin-bottom:6px}}
 @media(min-width:565px){.sheet:has(.prefs){border-radius:23px;padding:16px 24px 24px}}
 .themeHeading{display:flex;justify-content:space-between;font-size:14px;margin:21px 0 10px;color:#bdbdc6}
 .themeHeading b{font-weight:600;color:white}
@@ -368,9 +375,12 @@ footer{background:linear-gradient(transparent,#141517ec 45%,#141517 77%)}
 .themeList button[data-i="2"] i{background:linear-gradient(140deg,#ecac8e,#753e4c 52%,#21131c)}
 .themeList button[data-i="3"] i{background:linear-gradient(140deg,#c09c67,#f5eadf 73%)}
 .themeList button[data-i="3"] i:after{color:#462c20!important}
-#full[data-theme="1"]{background:radial-gradient(ellipse 84% 45% at 1% 17%,#83a5b482,transparent 100%),radial-gradient(ellipse 85% 53% at 99% 33%,#527588a6,transparent 94%),linear-gradient(162deg,#273849,#223440 41%,#121f2b 71%,#0a101a);--progress:#78daeb}
-#full[data-theme="2"]{background:radial-gradient(ellipse 85% 57% at 100% 21%,#ecac8e7d,transparent 88%),radial-gradient(ellipse 72% 49% at 0 39%,#99435484,transparent 97%),linear-gradient(154deg,#56363d,#472b37 46%,#281c27 72%,#130f18);--progress:#ffa494}
-#full[data-theme="3"]{background:radial-gradient(ellipse 84% 56% at 96% 10%,#c09c67a3,transparent 96%),radial-gradient(ellipse 90% 49% at 8% 33%,#fff9ead1,transparent),linear-gradient(150deg,#e6cdab,#dfc4a3 40%,#f5eadf 68%,#f6f2ea);--progress:#aa5128;--red:#af2745;--unplayed:#3c25174f;--cursorHalo:#f7ebdf;color:#392e28}
+#full[data-theme="1"],
+#full[data-theme="1"] ~ #shade .sheet:has(.prefs){background:radial-gradient(ellipse 84% 45% at 1% 17%,#83a5b482,transparent 100%),radial-gradient(ellipse 85% 53% at 99% 33%,#527588a6,transparent 94%),linear-gradient(162deg,#273849,#223440 41%,#121f2b 71%,#0a101a);--progress:#78daeb}
+#full[data-theme="2"],
+#full[data-theme="2"] ~ #shade .sheet:has(.prefs){background:radial-gradient(ellipse 85% 57% at 100% 21%,#ecac8e7d,transparent 88%),radial-gradient(ellipse 72% 49% at 0 39%,#99435484,transparent 97%),linear-gradient(154deg,#56363d,#472b37 46%,#281c27 72%,#130f18);--progress:#ffa494}
+#full[data-theme="3"],
+#full[data-theme="3"] ~ #shade .sheet:has(.prefs){background:radial-gradient(ellipse 84% 56% at 96% 10%,#c09c67a3,transparent 96%),radial-gradient(ellipse 90% 49% at 8% 33%,#fff9ead1,transparent),linear-gradient(150deg,#e6cdab,#dfc4a3 40%,#f5eadf 68%,#f6f2ea);--progress:#aa5128;--red:#af2745;--unplayed:#3c25174f;--cursorHalo:#f7ebdf;color:#392e28}
 #full[data-theme="1"],#full[data-theme="2"]{--unplayed:#ffffff57;--cursorHalo:transparent}
 #full:not([data-theme="0"]) .now>.cover{box-shadow:0 17px 34px -12px #060a1255,0 0 0 1px #fff2}
 #full:not([data-theme="0"]) .now>.cover:before{filter:saturate(.66) brightness(.98)}
@@ -380,5 +390,28 @@ footer{background:linear-gradient(transparent,#141517ec 45%,#141517 77%)}
 #full[data-theme="3"] .range{background:linear-gradient(to right,#5a4638 var(--pct),#48302640 var(--pct)) left center/100% 5px no-repeat}
 #full[data-theme="3"] .range::-webkit-slider-thumb{background:#5a4638}
 #shade:has(.prefs){background:#0006;backdrop-filter:none}
+/* Use the player's palette on its settings sheet, including changes during selection. */
+#full:not([data-theme="0"]) ~ #shade .sheet:has(.prefs){
+ --label:#f2f5fa;--frame:#ffffff4a;--tile:#0a101a55;--chosen:#0a101a9c;--mark:#15181e;--mutedLine:#ffffff55;
+ --red:var(--progress);--unplayed:var(--mutedLine);
+}
+#full[data-theme="3"] ~ #shade .sheet:has(.prefs){
+ --label:#523a2d;--frame:#50342247;--tile:#fffbf45c;--chosen:#fff7ebbb;--mark:white;--mutedLine:#50342260;--progress:#913f1c;
+}
+.sheet:has(.prefs):before{background:var(--mutedLine,#55565c)}
+.sheet:has(.prefs) header button{color:var(--progress,#ff7282)}
+.prefTitle,.themeHeading,.themeList button{color:var(--label,#c6c7ce)}
+.themeHeading b,.themeList button[aria-pressed=true]{color:var(--label,white)}
+.themeList button[aria-pressed=true] i{outline-color:var(--progress,#ff6073)}
+.themeList i{border-color:var(--frame,#ffffff47)}
+.prefModes button{color:var(--label,#d1d2d8);background:var(--tile,#2b2c30);border-color:var(--frame,#49494f)}
+.prefModes button[aria-pressed=true]{border-color:var(--progress,#ff6073);background:var(--chosen,#362529);color:var(--progress,#ff7d8d)}
+.prefModes button[aria-pressed=true]:after{background:var(--progress,#ff6073);color:var(--mark,white)}
+.lineSample:before{background:linear-gradient(to right,var(--label,#eee) 37%,var(--mutedLine,#737378) 37%)}
+.lineSample:after{background:var(--label,#eee)}
+.motionChoice{border-color:var(--frame,#ffffff17)}
+.motionChoice i{background:var(--mutedLine,#65656b)}
+.motionChoice[aria-checked=true] i{background:var(--progress,#ff6073)}
+.motionChoice[aria-checked=true] i:after{background:var(--mark,white)}
 @media(max-width:365px){.sheet:has(.prefs){padding-left:14px;padding-right:14px}.prefModes button{padding:14px 9px;font-size:14px}.themeList button{font-size:11px}}
 

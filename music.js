@@ -75,14 +75,14 @@ function refreshMeters(){
  draw();meterTimer=setInterval(draw,65);
 }
 function syncMotion(){
- if(motionChoice===null)render(true);
+ if(motionChoice===null||waveChoice===null)render(true);
 }
 if(motionPref.addEventListener)motionPref.addEventListener('change',syncMotion);
 else motionPref.addListener?.(syncMotion);
 function accessHint(){
  if(!webPlayer||transfer)return '';
  const text=needsLaptop?'이 QR 주소는 다시 열 때 노트북이 필요합니다.':offlineReady?'오프라인 실행 준비 완료':offlineFailed?'인터넷에 연결한 뒤 다시 열어 주세요.':window.isSecureContext?'오프라인 실행 준비 중':'';
- return text?'<p class="accessHint" role="status">'+text+' · v7</p>':'';
+ return text?'<p class="accessHint" role="status">'+text+' · v8</p>':'';
 }
 function folderAction(){
  return action('listenFolder','VLC 음악 불러오기','primary')+
@@ -96,9 +96,13 @@ function modal(title,html){
 }
 function closeModal(){if(!busy){$('shade').hidden=true;draft=null}}
 function artId(name){let n=51;for(let c of name)n=(n*31+c.charCodeAt(0))>>>0;return n%16}
-function cover(t){
+function albumStatus(t){
+ return current&&current.group===t.group&&(loaded||playing)?(playing?'재생 중':'일시정지'):'';
+}
+function cover(t,status=''){
  const x=t.art??0,u=t.image;
- return '<i aria-hidden="true" class="cover'+(u?' has':'')+'" style="--x:'+x%4+';--y:'+Math.floor(x/4)+(u?';background-image:url('+esc(u)+')':'')+'"></i>';
+ const badge=status?'<span class="albumStatus">'+(playing?meter:ic('pause',14))+status+'</span>':'';
+ return '<i aria-hidden="true" class="cover'+(u?' has':'')+'" style="--x:'+x%4+';--y:'+Math.floor(x/4)+(u?';background-image:url('+esc(u)+')':'')+'">'+badge+'</i>';
 }
 const copy=(a,b)=>'<div class="copy"><strong>'+esc(a)+'</strong><span>'+esc(b)+'</span></div>';
 function track(x){
@@ -200,7 +204,7 @@ function listArt(item){
   return '<i class="list-art folder-art" style="--folder:'+color+'">'+ic('folder',32)+'</i>';
  }
  let art=item.id==='liked'?ic('heart',26):listMode===2?ic('folder',28):!tracks.length?ic('playlists',26):
-  tracks.length>=4?tracks.slice(0,4).map(cover).join(''):cover(tracks[0]);
+  tracks.length>=4?tracks.slice(0,4).map(t=>cover(t)).join(''):cover(tracks[0]);
  return '<i class="list-art'+(item.id==='liked'?' liked':'')+'">'+art+'</i>';
 }
 function renameButton(x,i){
@@ -351,7 +355,7 @@ function render(keep=false){
  else if(screen==='album'){
   shown=names.filter(t=>t.group===selected).sort((a,b)=>(a.number||0)-(b.number||0)||a.name.localeCompare(b.name,'ko',{numeric:true}));
   let t=shown[0],total=shown.every(x=>x.duration)?' · '+fmt(shown.reduce((s,x)=>s+x.duration,0)):'';
-  out='<div class="light albumLight">'+cover(t)+'</div><div class="edge">'+icon('back','이전','back',20)+icon('albumOptions','앨범 옵션','dots',20)+'</div><section class="detail">'+cover(t)+'<h2>'+esc(t.album)+'</h2><div class="credit">'+esc(new Set(shown.map(x=>x.artist)).size===1?t.artist:'여러 아티스트')+'</div><div class="duration">'+shown.length+'곡'+total+'</div></section>'+actions(true)+'<section class="tracks">'+shown.map((t,i)=>row(t,i,true)).join('')+'</section>';
+  out='<div class="light albumLight">'+cover(t)+'</div><div class="edge">'+icon('back','이전','back',20)+icon('albumOptions','앨범 옵션','dots',20)+'</div><section class="detail">'+cover(t,albumStatus(t))+'<h2>'+esc(t.album)+'</h2><div class="credit">'+esc(new Set(shown.map(x=>x.artist)).size===1?t.artist:'여러 아티스트')+'</div><div class="duration">'+shown.length+'곡'+total+'</div></section>'+actions(true)+'<section class="tracks">'+shown.map((t,i)=>row(t,i,true)).join('')+'</section>';
  }else{
   shown=list;out=header(screen==='albums'?'앨범':'노래')+(searching?'':folderShelf());
   if(!list.length){
@@ -367,7 +371,11 @@ function render(keep=false){
      install?action('installHelp','홈 화면에 추가하는 방법')+action('add','여기서 바로 듣기','subtle'):
       action(names.length?'clear':'add',names.length?'모든 곡 보기':'음악 추가'))+(!names.length?accessHint():'')+'</div>';
   }
-  else if(screen==='albums')out+='<section class="grid">'+groups.map((g,i)=>{const t=g[0];return btn('album',t.album,cover(t)+copy(t.album,g.some(x=>x.artist!==t.artist)?'여러 아티스트':t.artist),'tile',i)}).join('')+'</section>';
+  else if(screen==='albums')out+='<section class="grid">'+groups.map((g,i)=>{
+   const t=g[0],status=albumStatus(t);
+   const label=status?t.album+', '+status+', '+current.title:t.album;
+   return btn('album',label,cover(t,status)+copy(t.album,g.some(x=>x.artist!==t.artist)?'여러 아티스트':t.artist),status?'tile currentAlbum':'tile',i);
+  }).join('')+'</section>';
   else out+=actions(false)+sequenceButton()+'<section class="songs">'+shown.map((t,i)=>row(t,i,false)).join('')+'</section>';
  }
  $('inner').innerHTML=out;
@@ -391,6 +399,64 @@ const sampleShape=Array.from({length:68},(_,i)=>{
  return Math.max(5,Math.round(92*env*(.33+.67*Math.abs(Math.cos(i*84.531)))));
 });
 const waveCache=new WeakMap();
+// Keep a compact envelope only. Playback and lock-screen controls still use
+// the original audio element, with no audio output routed through Web Audio.
+const envelopes=new WeakMap(),levelRate=30;
+let waveChoice=read('waveMotion',null),waveFrame=0;
+const waveMoves=()=>waveChoice??!motionPref.matches;
+function measureEnvelope(sound){
+ const block=Math.round(sound.sampleRate/levelRate);
+ const levels=new Float32Array(Math.ceil(sound.length/block));
+ for(let channel=0;channel<Math.min(2,sound.numberOfChannels);channel++){
+  const data=sound.getChannelData(channel);
+  for(let i=0;i<levels.length;i++){
+   const start=i*block,end=Math.min(start+block,data.length);
+   let energy=0;
+   for(let j=start;j<end;j+=2)energy+=data[j]*data[j];
+   levels[i]+=energy/Math.ceil((end-start)/2);
+  }
+ }
+ const sorted=levels.slice().sort();
+ const scale=sorted[Math.floor(levels.length*.96)]||sorted[levels.length-1];
+ if(!scale)return null;
+ const out=new Uint8Array(levels.length);
+ for(let i=0;i<levels.length;i++)out[i]=Math.round(255*Math.min(1,Math.sqrt(levels[i]/scale)));
+ return out;
+}
+function waveTime(){
+ return native?position:Math.max(0,audio.currentTime-(sequence?sequence.chapters[sequence.index].start:0));
+}
+function runWave(){
+ cancelAnimationFrame(waveFrame);waveFrame=0;
+ const panel=$('waveSeek'),full=$('full');
+ if(!panel||!current||!waveMoves()||full.hidden||document.hidden)return;
+ const key=current.file||current;
+ const shape=waveCache.get(key)||sampleShape,levels=envelopes.get(key);
+ const base=panel.querySelectorAll('.wavePlot>i:first-child b');
+ const played=panel.querySelectorAll('.wavePlot>.heard b');
+ let last=-1;
+ function frame(){
+  waveFrame=0;
+  if(full.hidden||document.hidden||!panel.isConnected)return;
+  if(playing)waveFrame=requestAnimationFrame(frame);
+  const time=waveTime();
+  if(scrubbing||Math.abs(time-last)<1/32)return;
+  last=time;
+  const index=Math.floor(time*levelRate);
+  const energy=levels?levels[Math.min(index,levels.length-1)]/255:.75;
+  // Both colour layers have the same height at the white playhead.
+  for(let i=0;i<base.length;i++){
+   const lag=Math.abs(i-33.5);
+   const recent=levels?levels[Math.max(0,Math.min(levels.length-1,index-Math.round(lag*.48)))]/255:energy;
+   const sway=.50+.31*Math.sin(time*8.1-i*.59)+.19*Math.sin(time*13.7+i*1.92);
+   const activity=.38*energy+.62*recent;
+   const level=(.32+.68*activity)*(.38+.62*sway);
+   const size=Math.min(94,Math.round(4+(33+.68*shape[i])*level))+'%';
+   if(base[i].style.height!==size)base[i].style.height=played[i].style.height=size;
+  }
+ }
+ frame();
+}
 let decoding=false;
 function peaksHTML(peaks){
  const bars=peaks.map(v=>'<b style="height:'+v+'%"></b>').join('');
@@ -426,7 +492,11 @@ async function loadWave(){
   const max=Math.max(...peaks);
   const heights=peaks.map(v=>max>0?Math.max(5,Math.round(v/max*91)):5);
   waveCache.set(key,heights);
-  if(key===(current?.file||current)&&$('waveSeek'))$('waveSeek').querySelector('.wavePlot').innerHTML=peaksHTML(heights);
+  envelopes.set(key,measureEnvelope(sound));
+  if(key===(current?.file||current)&&$('waveSeek')){
+   $('waveSeek').querySelector('.wavePlot').innerHTML=peaksHTML(heights);
+   runWave();
+  }
  }catch{waveCache.set(key,sampleShape)}
  finally{decoding=false;if(key!==(current?.file||current))loadWave()}
 }
@@ -437,6 +507,7 @@ function displaySettings(){
   item('wave','막대그래프','<i class="wavePlot" aria-hidden="true">'+peaksHTML(sampleShape.filter((_,i)=>i%2===0))+'</i>',waveMode)+
   '</div><div class="themeHeading">배경 색상<b id="themeName">'+playerThemes[playerTheme]+'</b></div>'+
   '<div class="themeList">'+playerThemes.map((name,i)=>'<button type="button" data-op="playerTheme" data-i="'+i+'" aria-label="'+name+'" aria-pressed="'+(i===playerTheme)+'"><i></i>'+name+'</button>').join('')+'</div>'+
+  '<button class="motionChoice" type="button" data-op="waveMotion" role="switch" aria-checked="'+waveMoves()+'"'+(waveMode?'':' hidden')+'>재생 화면의 막대 움직임<i></i></button>'+
   '<button class="motionChoice" type="button" data-op="barMotion" role="switch" aria-checked="'+motionOn()+'">곡 목록의 막대 움직임<i></i></button></div>');
  const done=$('dialog').querySelector('header button');
  done.textContent='완료';done.title='완료';done.setAttribute('aria-label','완료');
@@ -448,7 +519,7 @@ function player(){
  $('full').innerHTML='<div class="light">'+cover(current)+'</div><div class="playerhead">'+icon('collapse','내리기','down',23)+'<strong>'+esc(current.album)+'</strong>'+icon('options','노래 옵션','dots',21)+'</div><section class="now">'+cover(current)+'<div class="meta">'+copy(current.title,current.artist)+icon('heart','좋아요','heart',28,favorites.has(current.key)?'on':'')+'</div>'+seekControl()+'<div class="times"><time id="elapsed"></time><time id="left"></time></div><div class="transport">'+
  icon('shuffle','임의 재생','shuffle',23,shuffle?'on':'')+btn('prev','이전 곡',ic('skip',37,'flip'))+icon('toggle',playing?'일시정지':'재생',playing?'pause':'play',48)+icon('next','다음 곡','skip',37)+btn('repeat',['반복 끔','전체 반복','한 곡 반복'][repeat],ic('repeat',23)+(repeat===2?'1':''),repeat?'on':'')+
  '</div><div class="volume">'+ic('speak',19)+'<input class="range" type="range" aria-label="음량" id="volume" min="0" max="100" value="'+Math.round(vol*100)+'" style="--pct:'+vol*100+'%">'+ic('loud',19)+'</div></section>';
- scrubbing=false;tick();loadWave();
+ scrubbing=false;tick();runWave();loadWave();
 }
 function updateSeek(slider,pct){
  const value=(100*Math.max(0,Math.min(1,pct)))+'%';
@@ -790,7 +861,13 @@ document.addEventListener('click',e=>{
   write('playerTheme',i);break;
  case 'seekStyle':
   waveMode=b.dataset.style==='wave';write('seekStyle',waveMode?'wave':'line');
+  $('dialog').querySelector('[data-op=waveMotion]').hidden=!waveMode;
   for(const item of $('dialog').querySelectorAll('[data-style]'))item.setAttribute('aria-pressed',String(item===b));
+  if(!$('full').hidden)player();
+  break;
+ case 'waveMotion':
+  waveChoice=!waveMoves();write('waveMotion',waveChoice);
+  b.setAttribute('aria-checked',String(waveChoice));
   if(!$('full').hidden)player();
   break;
  case 'barMotion':
@@ -1038,8 +1115,10 @@ async function prepareOffline(){
  try{
   const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   await navigator.serviceWorker.ready;
-  const shell=['index.html?v=7','music.css?v=7','music.js?v=7','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
-  const cacheName='music-player:'+reg.scope+':7';
+  const shell=['index.html?v=8','music.css?v=8','music.js?v=8','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
+  const cacheName='music-player:'+reg.scope+':8';
+  // The previous worker can be ready before the browser begins checking for the new one.
+  if(!reg.installing&&!reg.waiting&&!await caches.has(cacheName))await reg.update();
   // During an upgrade ready can still point at the previous active worker.
   const installing=reg.installing||reg.waiting;
   if(installing&&installing.state!=='activated'&&installing.state!=='redundant'){
@@ -1056,10 +1135,10 @@ async function prepareOffline(){
    offlineReady=shell.every(file=>urls.has(new URL(file,reg.scope).href));
   }
   if(!offlineReady)throw Error();
-  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='오프라인 실행 준비 완료 · v7';
+  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='오프라인 실행 준비 완료 · v8';
  }catch{
   offlineFailed=true;
-  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='인터넷에 연결한 뒤 다시 열어 주세요. · v7';
+  for(const hint of document.querySelectorAll('.accessHint'))hint.textContent='인터넷에 연결한 뒤 다시 열어 주세요. · v8';
   notify('오프라인 실행을 준비하지 못했습니다. 연결을 확인하세요.');
  }
 }
@@ -1074,7 +1153,7 @@ async function boot(){
  if(results[0].status==='rejected')notify('노트북에 연결하지 못했습니다. 저장한 곡을 표시합니다.');
  else if(results[1].status==='rejected')notify('저장한 곡을 열지 못했습니다. 기존 파일 바로 듣기를 이용하세요.');
 }
-document.addEventListener('visibilitychange',()=>{if(sequence)syncAudio();if(document.hidden)remember();refreshMeters()});
-window.addEventListener('pagehide',()=>{remember();clearInterval(meterTimer);meterTimer=0});
-window.addEventListener('pageshow',refreshMeters);
+document.addEventListener('visibilitychange',()=>{if(sequence)syncAudio();if(document.hidden)remember();refreshMeters();runWave()});
+window.addEventListener('pagehide',()=>{remember();clearInterval(meterTimer);meterTimer=0;cancelAnimationFrame(waveFrame);waveFrame=0});
+window.addEventListener('pageshow',()=>{refreshMeters();runWave()});
 boot();
