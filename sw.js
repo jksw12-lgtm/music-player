@@ -2,12 +2,12 @@
 // Only the player interface is cached. Transfers and audio never enter this cache.
 const scope = self.registration.scope;
 const prefix = 'music-player:' + scope + ':';
-const version = prefix + '2';
+const version = prefix + '3';
 const shell = ['index.html', 'music.css', 'music.js', 'icon.png', 'covers.png',
                'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].map(file => new URL(file,scope).href);
 self.addEventListener('install',event => {
   event.waitUntil(caches.open(version).then(cache =>
-    cache.addAll(shell.map(url => new Request(url,{cache:'reload',redirect:'error'})))));
+    cache.addAll(shell.map(url => new Request(url,{cache:'reload',redirect:'error'})))).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',event => {
   event.waitUntil((async () => {
