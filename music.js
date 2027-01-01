@@ -16,7 +16,8 @@ const defs={
  heart:'<path fill="currentColor" stroke="none" d="M12 21C8 18 2 14.5 2 8.8 2 2.85 9 1 12 6.25 15 1 22 2.85 22 8.8 22 14.5 16 18 12 21z"/>',
  speak:'<path stroke="none" fill="currentColor" d="M2.3 9.3q0-1 1-1h3L11 4.1q1-.8 1 .5v14.8q0 1.3-1 .5l-4.7-4.2h-3q-1 0-1-1z"/>',
  loud:'<path d="M14.8 8.6q2.4 3.4 0 6.8M17.6 5.9q4.23 6.1 0 12.2M20.4 3.3q6 8.7 0 17.4" stroke-width="1.6"/>',
- eq:'<path d="M3 10v5m4.5-9v13M12 3v18m4.5-14v10M21 9v5" stroke-width="2.7"/>'
+ eq:'<g class="playing-bars" aria-hidden="true" fill="currentColor" stroke="none">'+
+    [14,20,22,19,15].map((h,i)=>'<rect x="'+(1.2+4.6*i)+'" y="'+(12-h/2)+'" width="3.2" height="'+h+'" rx="1.6"/>').join('')+'</g>'
 }
 defs.loud=defs.speak+defs.loud;
 defs.playlists='<path d="M3 5h17M3 11h9M3 17h7"/><path d="M15 11.7v8.2l6.6-4.1z" stroke-linejoin="round"/>';
@@ -134,8 +135,8 @@ function header(title,organizing=false){
 function actions(album){return '<div class="'+(album?'buttons':'songactions')+'">'+btn('playAll','전체 재생',ic('play',16)+(album?'재생':'전체 재생'))+btn('shuffleAll','임의 재생',ic('shuffle',17)+'임의 재생')+'</div>'}
 function row(t,i,detail){
  const active=t.key===current?.key;
- let body=detail?'<span>'+(active&&playing?ic('eq',17):i+1)+'</span><strong>'+esc(t.title)+'</strong>':
- cover(t)+(active&&playing?'<i class="signal">'+ic('eq',19)+'</i>':'')+'<div class="line">'+copy(t.title,t.artist);
+ let body=detail?'<span>'+(active&&playing?ic('eq',20):i+1)+'</span><strong>'+esc(t.title)+'</strong>':
+ cover(t)+(active&&playing?'<i class="signal">'+ic('eq',22)+'</i>':'')+'<div class="line">'+copy(t.title,t.artist);
  body+='<time>'+fmt(t.duration)+'</time>'+(detail?'':'</div>');
  return '<div class="'+(active?'active':'')+'">'+btn('track',t.title+' · '+t.artist,body,'song',i)+btn('more',t.title+' 메뉴',ic('dots',17),'more',i)+'</div>';
 }
@@ -522,6 +523,10 @@ function skip(n,auto=false){
  play(queue[(i+queue.length)%queue.length]);
 }
 audio.onplay=()=>changed(true);
+// Keep the playback indicator still while the audio element waits for data.
+audio.onwaiting=()=>document.body.classList.add('audio-waiting');
+audio.onplaying=()=>document.body.classList.remove('audio-waiting');
+audio.addEventListener('error',()=>document.body.classList.add('audio-waiting'));
 audio.onpause=()=>{changed(false);remember()};
 audio.onended=()=>skip(1,true);
 audio.ontimeupdate=syncAudio;
@@ -926,7 +931,7 @@ async function prepareOffline(){
   const reg=await navigator.serviceWorker.register('./sw.js');
   await navigator.serviceWorker.ready;
   const shell=['index.html','music.css','music.js','covers.png','icon.png','icon-192.png','icon-512.png','manifest.webmanifest'];
-  const cacheName='music-player:'+reg.scope+':5';
+  const cacheName='music-player:'+reg.scope+':6';
   if(await caches.has(cacheName)){
    const cache=await caches.open(cacheName);
    const urls=new Set((await cache.keys()).map(req=>req.url));

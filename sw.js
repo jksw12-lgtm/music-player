@@ -2,7 +2,7 @@
 // Only the player interface is cached. Transfers and audio never enter this cache.
 const scope = self.registration.scope;
 const prefix = 'music-player:' + scope + ':';
-const version = prefix + '5';
+const version = prefix + '6';
 const shell = ['index.html', 'music.css', 'music.js', 'icon.png', 'covers.png',
                'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].map(file => new URL(file,scope).href);
 self.addEventListener('install',event => {

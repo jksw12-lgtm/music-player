@@ -53,7 +53,27 @@ time{font-size:13px;font-weight:450;letter-spacing:-.01em;font-variant-numeric:t
 .songactions{margin-top:0;margin-bottom:13px}
 .songs>div{gap:12px;position:relative;padding-left:20px}
 .songs .cover,.signal{width:49px;border-radius:8px}
-.signal{position:absolute;left:20px;display:grid;place-items:center;height:49px;background:#0006;color:#fff}
+.signal{position:absolute;left:20px;display:grid;place-items:center;height:49px;background:#08090ccb;color:#ff7487;pointer-events:none}
+/* Each bar grows from the same centre line without changing the track's layout. */
+.playing-bars rect{transform-box:view-box;transform-origin:12px 12px;animation:playing-bar 1.16s ease-in-out infinite}
+.playing-bars rect:nth-child(2){animation-duration:.89s;animation-delay:-.39s}
+.playing-bars rect:nth-child(3){animation-duration:1.31s;animation-delay:-.81s}
+.playing-bars rect:nth-child(4){animation-duration:1.03s;animation-delay:-.22s}
+.playing-bars rect:nth-child(5){animation-duration:.97s;animation-delay:-.67s}
+.audio-waiting .playing-bars rect{animation-play-state:paused}
+@keyframes playing-bar{
+ 0%,100%{transform:scaleY(.29)}
+ 14%{transform:scaleY(.8)}
+ 30%{transform:scaleY(.44)}
+ 49%{transform:scaleY(1)}
+ 66%{transform:scaleY(.24)}
+ 81%{transform:scaleY(.68)}
+}
+@media(prefers-reduced-motion:reduce){
+ .playing-bars rect{animation:none}
+ .playing-bars rect:first-child,.playing-bars rect:last-child{transform:scaleY(.42)}
+ .playing-bars rect:nth-child(4){transform:scaleY(.65)}
+}
 .songs .line{height:67px;flex:1;min-width:0;border-bottom:1px solid var(--rule);gap:12px;padding-right:20px}
 .line strong{font-weight:535;font-size:15.7px}
 .line span{font-size:13.1px}
