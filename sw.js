@@ -2,8 +2,8 @@
 // Only the player interface is cached. Transfers and audio never enter this cache.
 const scope = self.registration.scope;
 const prefix = 'music-player:' + scope + ':';
-const version = prefix + '6';
-const shell = ['index.html', 'music.css', 'music.js', 'icon.png', 'covers.png',
+const version = prefix + '7';
+const shell = ['index.html?v=7', 'music.css?v=7', 'music.js?v=7', 'icon.png', 'covers.png',
                'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].map(file => new URL(file,scope).href);
 self.addEventListener('install',event => {
   event.waitUntil(caches.open(version).then(cache =>
@@ -20,7 +20,9 @@ self.addEventListener('activate',event => {
 self.addEventListener('fetch',event => {
   const r = event.request;
   if(r.method !== 'GET' || r.headers.has('Range')) return;
-  const key = r.url === scope ? shell[0] : r.url;
+  // Serve the updated scripts even if Safari reuses the previous document.
+  const key = r.url === scope || r.url === scope+'?v=7' || r.url === scope+'index.html' ? shell[0] :
+    r.url === scope+'music.css' ? shell[1] : r.url === scope+'music.js' ? shell[2] : r.url;
   if(!shell.includes(key)) return;
   event.respondWith(caches.open(version).then(async cache => (await cache.match(key)) || fetch(r)));
 });
